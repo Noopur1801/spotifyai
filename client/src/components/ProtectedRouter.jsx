@@ -2,9 +2,28 @@ import React from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 
 const ProtectedRoute = () => {
-   const user = localStorage.getItem('user');
+   const rawUser = localStorage.getItem('user');
 
-   return user ? <Outlet /> : <Navigate to="/auth" replace />;
+   if (!rawUser || rawUser === 'undefined' || rawUser === 'null') {
+      localStorage.removeItem('user');
+      localStorage.removeItem('token');
+      return <Navigate to="/auth" replace />;
+   }
+
+   try {
+      const parsed = JSON.parse(rawUser);
+      const isValidUser = Boolean(parsed && (parsed.id || parsed._id || parsed.email || parsed.username));
+      if (!isValidUser) {
+         localStorage.removeItem('user');
+         localStorage.removeItem('token');
+         return <Navigate to="/auth" replace />;
+      }
+      return <Outlet />;
+   } catch {
+      localStorage.removeItem('user');
+      localStorage.removeItem('token');
+      return <Navigate to="/auth" replace />;
+   }
 };
 
 export default ProtectedRoute;

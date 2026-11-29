@@ -16,7 +16,7 @@ const TrackPlayerTimer = ({ loungeId, currentTrack }) => {
       // Listen for track changes broadcasted from the server
       newSocket.on('lounge.track.changed', (data) => {
          console.log('New track loaded via auto-segue:', data.currentTrack.title);
-         setTimeLeft(data.currentTrack.durationSeconds || 180);
+         setTimeLeft(data.currentTrack.duration || data.currentTrack.durationSeconds || 180);
          setIsPlaying(true);
       });
 
@@ -25,8 +25,9 @@ const TrackPlayerTimer = ({ loungeId, currentTrack }) => {
 
    // Sync timer when currentTrack prop changes
    useEffect(() => {
-      if (currentTrack && currentTrack.durationSeconds) {
-         setTimeLeft(currentTrack.durationSeconds);
+      const trackDuration = currentTrack?.duration || currentTrack?.durationSeconds;
+      if (currentTrack && trackDuration) {
+         setTimeLeft(trackDuration);
          setIsPlaying(true);
       }
    }, [currentTrack]);
@@ -70,7 +71,8 @@ const TrackPlayerTimer = ({ loungeId, currentTrack }) => {
       );
    }
 
-   const progressPercent = ((currentTrack.durationSeconds - timeLeft) / currentTrack.durationSeconds) * 100;
+   const totalDuration = currentTrack.duration || currentTrack.durationSeconds || 180;
+   const progressPercent = ((totalDuration - timeLeft) / totalDuration) * 100;
 
    return (
       <div className="bg-[#2B124C] p-6 text-[#FBE4D8] w-full">

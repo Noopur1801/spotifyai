@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, useParams, Navigate } from 'react-router-dom';
+import Lobby from './pages/Lobby.jsx';
 import LoungeDashboard from './pages/LoungeDashboard.jsx';
 import AuthForm from './components/AuthForm.jsx';
 import ProtectedRoute from './components/ProtectedRouter.jsx';
@@ -13,16 +14,14 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Public Auth Route */}
         <Route path="/auth" element={<AuthForm />} />
 
-        {/* Protected Routes Wrapper */}
         <Route element={<ProtectedRoute />}>
+          <Route path="/dashboard" element={<Lobby />} />
           <Route path="/lounge/:id" element={<LoungeRouteWrapper />} />
         </Route>
 
-        {/* Fallback */}
-        <Route path="*" element={<Navigate to="/auth" replace />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </BrowserRouter>
   );

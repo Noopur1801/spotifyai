@@ -8,6 +8,7 @@ import aiRoutes from './routes/aiRoutes.js';
 import loungeRoutes from './routes/loungeRouter.js';
 import authRoutes from './routes/authRouter.js';
 import { setupSoundclashHandlers } from './sockets/soundClashSocket.js';
+import { setupPlaybackHandlers } from './sockets/playbackSockets.js';
 
 connectDB();
 
@@ -37,12 +38,16 @@ app.get('/api/v1/health', (req, res) => {
 io.on('connection', (socket) => {
   console.log(`Client connected: ${socket.id}`);
 
-  socket.on('join_lounge', (loungeId) => {
-    socket.join(loungeId);
-    console.log(`Socket ${socket.id} joined lounge: ${loungeId}`);
+  socket.on('join_lounge', (payload) => {
+    const roomId = typeof payload === 'object' ? payload.loungeId : payload;
+    if (roomId) {
+      socket.join(roomId);
+      console.log(`Socket ${socket.id} joined lounge: ${roomId}`);
+    }
   });
 
-  // Register Soundclash event listeners for this socket
+  // Register Playback (auto-segue) and Soundclash listeners
+  setupPlaybackHandlers(io, socket);
   setupSoundclashHandlers(io, socket);
 
   socket.on('disconnect', () => {
