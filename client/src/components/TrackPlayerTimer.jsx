@@ -1,10 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
 
 const TrackPlayerTimer = ({ loungeId, currentTrack }) => {
    const [socket, setSocket] = useState(null);
    const [timeLeft, setTimeLeft] = useState(0);
    const [isPlaying, setIsPlaying] = useState(false);
+   const [isMuted, setIsMuted] = useState(false);
+   const [activeNote, setActiveNote] = useState(null);
+
+   const audioRef = useRef(null);
 
    // Initialize socket connection
    useEffect(() => {
@@ -17,24 +21,64 @@ const TrackPlayerTimer = ({ loungeId, currentTrack }) => {
       newSocket.on('lounge.track.changed', (data) => {
          console.log('New track loaded via auto-segue:', data.currentTrack.title);
          setTimeLeft(data.currentTrack.duration || data.currentTrack.durationSeconds || 180);
+         setActiveNote(null);
          setIsPlaying(true);
       });
 
       return () => newSocket.disconnect();
    }, [loungeId]);
 
-   // Sync timer when currentTrack prop changes
+   // Sync timer and audio source when currentTrack prop changes
    useEffect(() => {
       const trackDuration = currentTrack?.duration || currentTrack?.durationSeconds;
       if (currentTrack && trackDuration) {
          setTimeLeft(trackDuration);
+         setActiveNote(null);
          setIsPlaying(true);
+      }
+
+      const audioEl = audioRef.current;
+      if (!audioEl) return;
+
+      if (currentTrack?.audioAssets) {
+         audioEl.src = currentTrack.audioAssets;
+         audioEl.currentTime = 0;
+         audioEl.play().catch(() => {
+            // Autoplay may be blocked until the user interacts with the page
+         });
+      } else {
+         audioEl.pause();
+         audioEl.removeAttribute('src');
       }
    }, [currentTrack]);
 
-   // Countdown timer effect
+   // Sync play/pause and mute state with the HTML5 audio element
+   useEffect(() => {
+      const audioEl = audioRef.current;
+      if (!audioEl) return;
+
+      audioEl.muted = isMuted;
+
+      if (isPlaying && currentTrack?.audioAssets) {
+         audioEl.play().catch(() => { });
+      } else {
+         audioEl.pause();
+      }
+   }, [isPlaying, isMuted, currentTrack]);
+
+   // Countdown timer effect + timeline cue triggers
    useEffect(() => {
       if (!isPlaying || timeLeft <= 0) return;
+
+      const totalDuration = currentTrack?.duration || currentTrack?.durationSeconds || 180;
+      const elapsedSec = totalDuration - timeLeft;
+
+      if (Array.isArray(currentTrack?.timeline)) {
+         const matchedEvent = currentTrack.timeline.find((ev) => ev.ts === elapsedSec);
+         if (matchedEvent) {
+            setActiveNote(matchedEvent);
+         }
+      }
 
       const timer = setInterval(() => {
          setTimeLeft((prev) => {
@@ -54,7 +98,7 @@ const TrackPlayerTimer = ({ loungeId, currentTrack }) => {
       }, 1000);
 
       return () => clearInterval(timer);
-   }, [isPlaying, timeLeft, socket, loungeId]);
+   }, [isPlaying, timeLeft, socket, loungeId, currentTrack]);
 
    // Format seconds into MM:SS
    const formatTime = (seconds) => {
@@ -76,9 +120,31 @@ const TrackPlayerTimer = ({ loungeId, currentTrack }) => {
 
    return (
       <div className="bg-[#2B124C] p-6 text-[#FBE4D8] w-full">
-         <div className="flex justify-between items-center mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#DFB6B2]">Now Playing</span>
-            <span className="text-xs text-[#DFB6B2]/80 font-mono">{formatTime(timeLeft)} remaining</span>
+         <audio ref={audioRef} preload="metadata" />
+
+         <div className="flex justify-between items-center gap-2 mb-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#DFB6B2]">
+               Now Playing
+            </span>
+            <div className="flex items-center gap-2">
+               <button
+                  type="button"
+                  onClick={() => setIsPlaying((prev) => !prev)}
+                  className="text-xs bg-[#190019] hover:bg-[#522B5B] text-[#FBE4D8] px-2.5 py-1 rounded-lg border border-[#854F6C] cursor-pointer"
+               >
+                  {isPlaying ? 'Pause' : 'Play'}
+               </button>
+               <button
+                  type="button"
+                  onClick={() => setIsMuted((prev) => !prev)}
+                  className="text-xs bg-[#190019] hover:bg-[#522B5B] text-[#DFB6B2] px-2.5 py-1 rounded-lg border border-[#854F6C] cursor-pointer"
+               >
+                  {isMuted ? 'Unmute' : 'Mute'}
+               </button>
+               <span className="text-xs text-[#DFB6B2]/80 font-mono">
+                  {formatTime(timeLeft)} remaining
+               </span>
+            </div>
          </div>
 
          <div className="mb-4">
@@ -93,6 +159,15 @@ const TrackPlayerTimer = ({ loungeId, currentTrack }) => {
                style={{ width: `${progressPercent}%` }}
             ></div>
          </div>
+
+         {activeNote && (
+            <div className="mb-4 bg-[#190019]/80 border border-[#854F6C] rounded-xl px-3.5 py-2.5 text-xs">
+               <span className="uppercase tracking-wider font-semibold text-[#DFB6B2] mr-2">
+                  [{activeNote.type.replace('_', ' ')}]
+               </span>
+               <span className="text-[#FBE4D8]">{activeNote.text}</span>
+            </div>
+         )}
 
          <div className="flex justify-between text-xs text-[#DFB6B2]/80 font-mono">
             <span>BPM: {currentTrack.acoustic?.bpm}</span>

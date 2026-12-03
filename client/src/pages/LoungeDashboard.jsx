@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ActiveParticipants from '../components/ActiveParticipants.jsx';
 import TrackPlayerTimer from '../components/TrackPlayerTimer.jsx';
-import SoundclashCard from '../components/SoundclashCard.jsx';
+import SoundclashCard from '../components/soundclashCard.jsx';
 import API from '../api/axiosClient.js';
 import { useSocket } from '../hooks/useSocket.js';
 
